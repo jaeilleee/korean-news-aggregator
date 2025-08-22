@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>국내 뉴스 모아보기</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .header-info {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #666;
+        }
+        .update-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .update-btn:hover {
+            background: #45a049;
+        }
+        .news-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+        }
+        .news-item {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            background: #fafafa;
+            transition: transform 0.2s;
+        }
+        .news-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .source {
+            font-weight: bold;
+            color: #4CAF50;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+        .title {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+            line-height: 1.4;
+        }
+        .description {
+            color: #666;
+            font-size: 0.9em;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        .date {
+            color: #999;
+            font-size: 0.8em;
+            margin-bottom: 10px;
+        }
+        .read-more {
+            color: #4CAF50;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        .read-more:hover {
+            text-decoration: underline;
+        }
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+        }
+        .briefing-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .briefing-content {
+            font-size: 1.0em;
+            line-height: 1.8;
+            margin-bottom: 10px;
+            white-space: pre-line;
+            font-family: 'Malgun Gothic', sans-serif;
+        }
+        .briefing-time {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+        .views {
+            color: #666;
+            font-size: 0.8em;
+            margin-right: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🇰🇷 국내 뉴스 모아보기</h1>
+        <div class="header-info">
+            <span>마지막 업데이트: <span id="lastUpdated">로딩 중...</span></span>
+            <button class="update-btn" onclick="updateNews()">새로고침</button>
+            <select id="sortSelect" onchange="changeSortOrder()" style="margin-left: 10px; padding: 8px;">
+                <option value="date">최신순</option>
+                <option value="views">조회수순</option>
+            </select>
+        </div>
+        <div id="briefingSection" class="briefing-section" style="display: none;">
+            <h2>📰 오늘의 뉴스 브리핑</h2>
+            <div id="briefingContent" class="briefing-content"></div>
+            <div id="briefingTime" class="briefing-time"></div>
+        </div>
+        <div id="newsContainer" class="loading">
+            뉴스를 불러오는 중...
+        </div>
+    </div>
+
+    <script>
+        async function loadNews(sort = 'date') {
+            try {
+                const response = await fetch(`/api/news?sort=${sort}`);
+                const data = await response.json();
+                
+                document.getElementById('lastUpdated').textContent = data.lastUpdated || '정보 없음';
+                
+                // 브리핑 섹션 업데이트
+                const briefingSection = document.getElementById('briefingSection');
+                if (data.briefing) {
+                    briefingSection.style.display = 'block';
+                    document.getElementById('briefingContent').textContent = data.briefing.summary;
+                    document.getElementById('briefingTime').textContent = `브리핑 생성: ${data.briefing.timestamp}`;
+                }
+                
+                const newsContainer = document.getElementById('newsContainer');
+                
+                if (data.articles && data.articles.length > 0) {
+                    newsContainer.className = 'news-grid';
+                    newsContainer.innerHTML = data.articles.map(article => `
+                        <div class="news-item">
+                            <div class="source">${article.source}</div>
+                            <div class="title">${article.title}</div>
+                            <div class="description">${article.description.substring(0, 150)}...</div>
+                            <div class="views">👁️ ${article.views.toLocaleString()}회</div>
+                            <div class="date">${new Date(article.pubDate).toLocaleString('ko-KR')}</div>
+                            <a href="${article.link}" target="_blank" class="read-more">전문 보기 →</a>
+                        </div>
+                    `).join('');
+                } else {
+                    newsContainer.className = 'loading';
+                    newsContainer.innerHTML = '뉴스 데이터가 없습니다.';
+                }
+            } catch (error) {
+                console.error('뉴스 로드 에러:', error);
+                document.getElementById('newsContainer').innerHTML = '뉴스를 불러오는데 실패했습니다.';
+            }
+        }
+        
+        function changeSortOrder() {
+            const sortValue = document.getElementById('sortSelect').value;
+            loadNews(sortValue);
+        }
+        
+        async function updateNews() {
+            document.getElementById('newsContainer').innerHTML = '뉴스를 업데이트하는 중...';
+            try {
+                await fetch('/api/update');
+                await loadNews();
+            } catch (error) {
+                console.error('뉴스 업데이트 에러:', error);
+                alert('뉴스 업데이트에 실패했습니다.');
+            }
+        }
+        
+        // 페이지 로드시 뉴스 불러오기
+        loadNews();
+        
+        // 5분마다 자동 새로고침
+        setInterval(loadNews, 300000);
+    </script>
+</body>
+</html>
